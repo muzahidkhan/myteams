@@ -1,0 +1,210 @@
+Conversation opened. 1 read message.
+
+Skip to content
+Using Gmail with screen readers
+in:sent 
+1 of 439
+(no subject)
+Summarize this email
+
+Mohammed Muzahid Khan <muzahidkhan@gmail.com>
+2:08 PM (0 minutes ago)
+to muzahidkhan2k3
+
+(function () {
+  // =========================
+  // CONFIG (tuned for Teams)
+  // =========================
+  const MOUSE_MIN_DELAY_MS = 30000;   // 30s
+  const MOUSE_MAX_DELAY_MS = 90000;   // 90s
+
+  const ENABLE_KEY_ACTIVITY = true;
+  const KEY_MIN_DELAY_MS = 60000;     // 60s
+  const KEY_MAX_DELAY_MS = 180000;    // 180s
+
+  const SHOW_FAKE_CURSOR = false;     // set true if you want to see the dot
+
+  // =========================
+  // INTERNAL STATE
+  // =========================
+  let mouseTimerId = null;
+  let keyTimerId = null;
+  let fakeCursorEl = null;
+  let startBtn = null;
+  let stopBtn = null;
+
+  // =========================
+  // HELPERS
+  // =========================
+  function randomInt(min, max) {
+    return Math.floor(Math.random() * (max - min + 1)) + min;
+  }
+
+  function ensureFakeCursor() {
+    if (!SHOW_FAKE_CURSOR || fakeCursorEl) return;
+
+    fakeCursorEl = document.createElement("div");
+    fakeCursorEl.style = `
+      position: fixed;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: rgba(0, 150, 255, 0.9);
+      box-shadow: 0 0 8px rgba(0, 150, 255, 0.7);
+      pointer-events: none;
+      z-index: 999999;
+      transform: translate(-50%, -50%);
+      transition: transform 0.3s ease-out;
+    `;
+    document.body.appendChild(fakeCursorEl);
+  }
+
+  function moveFakeCursor(x, y) {
+    if (!fakeCursorEl) return;
+    fakeCursorEl.style.transform = `translate(${x}px, ${y}px)`;
+  }
+
+  function fireMouseMove(x, y) {
+    // Dispatch on document; Teams usually listens at window/document level
+    const evt = new MouseEvent("mousemove", {
+      clientX: x,
+      clientY: y,
+      bubbles: true,
+      cancelable: true,
+      view: window
+    });
+    document.dispatchEvent(evt);
+  }
+
+  function fireKeyPulse() {
+    // Use Shift so nothing gets typed in chat
+    const down = new KeyboardEvent("keydown", {
+      key: "Shift",
+      code: "ShiftLeft",
+      keyCode: 16,
+      which: 16,
+      bubbles: true,
+      cancelable: true
+    });
+
+    const up = new KeyboardEvent("keyup", {
+      key: "Shift",
+      code: "ShiftLeft",
+      keyCode: 16,
+      which: 16,
+      bubbles: true,
+      cancelable: true
+    });
+
+    document.dispatchEvent(down);
+    document.dispatchEvent(up);
+
+    console.log("[TeamsFakeActivity] Key pulse: Shift");
+
+    const delay = randomInt(KEY_MIN_DELAY_MS, KEY_MAX_DELAY_MS);
+    keyTimerId = setTimeout(fireKeyPulse, delay);
+  }
+
+  // =========================
+  // MOUSE LOOP
+  // =========================
+  function mouseStep() {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    if (w <= 0 || h <= 0) return;
+
+    // Keep within central area so it looks natural
+    const marginX = Math.floor(w * 0.1);
+    const marginY = Math.floor(h * 0.1);
+    const x = randomInt(marginX, w - marginX);
+    const y = randomInt(marginY, h - marginY);
+
+    fireMouseMove(x, y);
+    if (SHOW_FAKE_CURSOR) moveFakeCursor(x, y);
+
+    console.log(`[TeamsFakeActivity] Mouse move: (${x}, ${y})`);
+
+    const delay = randomInt(MOUSE_MIN_DELAY_MS, MOUSE_MAX_DELAY_MS);
+    mouseTimerId = setTimeout(mouseStep, delay);
+  }
+
+  // =========================
+  // CONTROL
+  // =========================
+  function start() {
+    if (mouseTimerId !== null) {
+      console.log("[TeamsFakeActivity] Already running");
+      return;
+    }
+    ensureFakeCursor();
+    console.log("[TeamsFakeActivity] Starting mouse + keyboard activity...");
+    mouseStep();
+
+    if (ENABLE_KEY_ACTIVITY && keyTimerId === null) {
+      const initialDelay = randomInt(KEY_MIN_DELAY_MS, KEY_MAX_DELAY_MS);
+      keyTimerId = setTimeout(fireKeyPulse, initialDelay);
+    }
+
+    updateButtons(true);
+  }
+
+  function stop() {
+    if (mouseTimerId !== null) {
+      clearTimeout(mouseTimerId);
+      mouseTimerId = null;
+    }
+    if (keyTimerId !== null) {
+      clearTimeout(keyTimerId);
+      keyTimerId = null;
+    }
+    console.log("[TeamsFakeActivity] Stopped");
+    updateButtons(false);
+  }
+
+  // =========================
+  // UI BUTTONS
+  // =========================
+  function updateButtons(isRunning) {
+    if (!startBtn || !stopBtn) return;
+    startBtn.style.background = isRunning ? "#4CAF50" : "#0078d4";
+    stopBtn.style.background = !isRunning ? "#d13438" : "#888";
+  }
+
+  function createButtons() {
+    if (startBtn || stopBtn) return;
+
+    const baseStyle = `
+      position: fixed;
+      bottom: 20px;
+      padding: 8px 14px;
+      color: white;
+      font-size: 13px;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      z-index: 999999;
+      font-family: -apple-system, system-ui, BlinkMacSystemFont, sans-serif;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.25);
+      opacity: 0.9;
+    `;
+
+    startBtn = document.createElement("button");
+    startBtn.textContent = "Start Teams Activity";
+    startBtn.style = baseStyle + "right: 165px; background:#0078d4;";
+    startBtn.onclick = start;
+
+    stopBtn = document.createElement("button");
+    stopBtn.textContent = "Stop Teams Activity";
+    stopBtn.style = baseStyle + "right: 20px; background:#d13438;";
+    stopBtn.onclick = stop;
+
+    document.body.appendChild(startBtn);
+    document.body.appendChild(stopBtn);
+  }
+
+  // =========================
+  // INIT
+  // =========================
+  createButtons();
+  console.log("[TeamsFakeActivity] Ready. Use Start/Stop buttons in bottom-right.");
+})();
